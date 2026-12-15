@@ -1,8 +1,18 @@
-import { showGameOverCard, setupWelcomeCards } from './cards.js';
+import { showGameOverCard, setupWelcomeCards } from './cards.js?v=sounds-1';
 
 const screen = document.querySelector('#game-screen');
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
+const sounds = Object.fromEntries(['start', 'start_running', 'jumping', 'dead', 'game_over'].map(name => {
+  const audio = new Audio(new URL(`sounds/${name}.wav`, import.meta.url));
+  audio.preload = 'auto';
+  return [name, audio];
+}));
+function playSound(name) {
+  const audio = sounds[name];
+  audio.currentTime = 0;
+  audio.play().catch(() => {});
+}
 const sprites = {};
 for (const name of ['idle', 'run_1', 'run_2', 'dead']) {
   const image = new Image();
@@ -10,6 +20,16 @@ for (const name of ['idle', 'run_1', 'run_2', 'dead']) {
   image.onload = () => { if (!running) draw(); };
   sprites[name] = image;
 }
+const obstacleTypes = [
+  { name: 'mouse', width: 32, height: 48, falling: true },
+  { name: 'monitor', width: 49, height: 49 },
+  { name: 'floppy_disk', width: 44, height: 48 },
+  { name: 'cd', width: 48, height: 48, falling: true },
+].map(type => {
+  const image = new Image();
+  image.src = `images/obstacles/${type.name}.svg`;
+  return { ...type, image };
+});
 const ground = 405;
 const player = { x: 160, y: ground - 52, velocity: 0, width: 48, height: 52 };
 let obstacles = [];
@@ -57,9 +77,20 @@ function draw() {
     }
   }
   for (const obstacle of obstacles) {
-    ctx.fillRect(obstacle.x, ground - obstacle.height, obstacle.width, obstacle.height);
-    ctx.fillRect(obstacle.x - 7, ground - obstacle.height + 12, 7, 12);
-    ctx.fillRect(obstacle.x + obstacle.width, ground - obstacle.height + 18, 7, 12);
+    if (!obstacle.image.complete || !obstacle.image.naturalWidth) continue;
+    ctx.save();
+    ctx.translate(obstacle.x + obstacle.width / 2, obstacle.y + obstacle.height / 2);
+    if (obstacle.name === 'cd') ctx.rotate(obstacle.rotation);
+    if (obstacle.name === 'mouse') ctx.rotate(Math.PI / 4);
+    ctx.drawImage(obstacle.image, -obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
+    if (night > 0) {
+      ctx.save();
+      ctx.globalAlpha = night;
+      ctx.filter = 'brightness(0) invert(1)';
+      ctx.drawImage(obstacle.image, -obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
+      ctx.restore();
+    }
+    ctx.restore();
   }
 }
 function tick(time) {
@@ -74,18 +105,31 @@ function tick(time) {
   const speed = Math.min(350 + elapsed * 3, 600);
   spawnIn -= dt;
   if (spawnIn <= 0) {
-    obstacles.push({ x: canvas.width + 30, width: 23 + Math.random() * 15, height: 35 + Math.random() * 25 });
+    const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
+    obstacles.push({
+      ...type,
+      x: type.falling ? player.x + speed * 1.5 : canvas.width + 30,
+      y: type.falling ? -type.height : ground - type.height,
+      rotation: 0,
+    });
     spawnIn = 1.3 + Math.random() * 1.1;
   }
-  for (const obstacle of obstacles) obstacle.x -= speed * dt;
+  for (const obstacle of obstacles) {
+    obstacle.x -= speed * dt;
+    if (obstacle.falling && obstacle.y < ground - obstacle.height) {
+      obstacle.y = Math.min(ground - obstacle.height, obstacle.y + 300 * dt);
+      if (obstacle.name === 'cd') obstacle.rotation += 6 * dt;
+    }
+  }
   obstacles = obstacles.filter(obstacle => obstacle.x + obstacle.width > -20);
-  const hit = obstacles.some(o => player.x + player.width - 8 > o.x && player.x + 8 < o.x + o.width && player.y + player.height - 4 > ground - o.height);
+  const hit = obstacles.some(o => player.x + player.width - 8 > o.x && player.x + 8 < o.x + o.width && player.y + player.height - 4 > o.y && player.y + 4 < o.y + o.height);
   if (hit) {
     running = false;
     highScore = Math.max(highScore, Math.floor(score));
     dead = true;
+    playSound('dead');
     draw();
-    showGameOverCard({ container: screen, onPlayAgain: start });
+    showGameOverCard({ container: screen, onPlayAgain: start, onShow: () => playSound('game_over') });
     return;
   }
   draw();
@@ -103,14 +147,18 @@ function start() {
   dead = false;
   paused = false;
   running = true;
+  playSound('start_running');
   frameId = requestAnimationFrame(tick);
 }
 function jump() {
-  if (running && !paused && player.y >= ground - player.height) player.velocity = -630;
+  if (running && !paused && player.y >= ground - player.height) {
+    player.velocity = -630;
+    playSound('jumping');
+  }
 }
 const welcome = setupWelcomeCards({
   container: screen,
-  onPlay: start,
+  onPlay: () => { playSound('start'); start(); },
   onReminder: () => { paused = true; },
   onContinue: () => { paused = false; lastTime = 0; frameId = requestAnimationFrame(tick); },
 });

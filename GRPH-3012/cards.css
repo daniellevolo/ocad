@@ -30,8 +30,8 @@ body { margin: 0; }
 
 .game-over-backdrop--overlay { background: transparent; z-index: 1001; }
 
-.game-frame { position: relative; width: min(95vw, calc(95vh * 1440 / 901), 1440px); aspect-ratio: 1440 / 901; background: center / 100% 100% no-repeat url('design/blue_frame.svg'); }
-.game-screen { position: absolute; inset: 9.8% 6.45%; border-radius: 8% / 13%; overflow: hidden; display: grid; place-items: center; background: #000; }
+.game-frame { position: relative; width: min(95vw, calc(95vh * 1498.895 / 957.4576), 1498.895px); aspect-ratio: 1498.895 / 957.4576; background: center / 100% 100% no-repeat url('design/obsolete.exe_blue_frame.svg'); }
+.game-screen { position: absolute; inset: 12% 8.3%; border-radius: 8% / 13%; overflow: hidden; display: grid; place-items: center; background: #000; }
 .game-screen .game-over-backdrop { position: absolute; }
 .game-screen .game-over-card { max-height: 100%; }
 .game-screen .crash-card { max-width: 100%; max-height: 100%; }

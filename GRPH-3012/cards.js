@@ -5,7 +5,7 @@ let activeCard;
  * onPlayAgain is called after the card closes, allowing the game to restart.
  * Returns a function that closes the card.
  */
-async function showMemeCard({ onPlayAgain = () => {}, container = document.body } = {}, errorsBackdrop = null) {
+async function showMemeCard({ onPlayAgain = () => {}, onShow = () => {}, container = document.body } = {}, errorsBackdrop = null) {
   const response = await fetch(new URL('messages.txt', assetBase));
   if (!response.ok) throw new Error(`Could not load game over messages (${response.status})`);
   const messages = (await response.text()).split(/\r?\n/).filter(line => line.trim());
@@ -27,9 +27,14 @@ async function showMemeCard({ onPlayAgain = () => {}, container = document.body 
   const message = backdrop.querySelector('.game-over-message');
   const fitMessage = () => {
     message.style.fontSize = '';
-    const size = parseFloat(getComputedStyle(message).fontSize);
-    if (message.scrollWidth > message.clientWidth) {
-      message.style.fontSize = `${size * message.clientWidth / message.scrollWidth}px`;
+    const style = getComputedStyle(message);
+    const size = parseFloat(style.fontSize);
+    const context = document.createElement('canvas').getContext('2d');
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const textWidth = context.measureText(message.textContent).width;
+    const availableWidth = Math.max(0, message.clientWidth * 0.9);
+    if (textWidth > availableWidth) {
+      message.style.fontSize = `${size * availableWidth / textWidth}px`;
     }
   };
   const resizeObserver = new ResizeObserver(fitMessage);
@@ -55,6 +60,7 @@ async function showMemeCard({ onPlayAgain = () => {}, container = document.body 
   backdrop.querySelector('.game-over-play').addEventListener('click', () => { close(); onPlayAgain(); });
   document.addEventListener('keydown', onKeydown);
   container.append(backdrop);
+  onShow();
   resizeObserver.observe(message);
   document.fonts.ready.then(() => { if (backdrop.isConnected) fitMessage(); });
   fitMessage();
@@ -129,7 +135,7 @@ function showCrashCards(variants, container) {
         card.querySelector('button').addEventListener('click', () => dismiss(card));
         appeared++;
         if (appeared === variants.length) timers.push(setTimeout(() => finish(true), 500));
-      }, index * 350));
+      }, index * 120));
     });
   });
 }
