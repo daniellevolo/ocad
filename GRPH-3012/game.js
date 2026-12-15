@@ -53,6 +53,21 @@ function nightAmount() {
 function blend(from, to, amount) {
   return `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * amount)).join(',')})`;
 }
+const whiteSprites = new WeakMap();
+function whiteSprite(image) {
+  if (!whiteSprites.has(image)) {
+    const mask = document.createElement('canvas');
+    mask.width = image.naturalWidth;
+    mask.height = image.naturalHeight;
+    const maskContext = mask.getContext('2d');
+    maskContext.drawImage(image, 0, 0);
+    maskContext.globalCompositeOperation = 'source-in';
+    maskContext.fillStyle = '#fff';
+    maskContext.fillRect(0, 0, mask.width, mask.height);
+    whiteSprites.set(image, mask);
+  }
+  return whiteSprites.get(image);
+}
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const night = nightAmount();
@@ -71,8 +86,7 @@ function draw() {
     if (night > 0) {
       ctx.save();
       ctx.globalAlpha = night;
-      ctx.filter = 'brightness(0) invert(1)';
-      ctx.drawImage(sprite, player.x, player.y, player.width, player.height);
+      ctx.drawImage(whiteSprite(sprite), player.x, player.y, player.width, player.height);
       ctx.restore();
     }
   }
@@ -86,8 +100,7 @@ function draw() {
     if (night > 0) {
       ctx.save();
       ctx.globalAlpha = night;
-      ctx.filter = 'brightness(0) invert(1)';
-      ctx.drawImage(obstacle.image, -obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
+      ctx.drawImage(whiteSprite(obstacle.image), -obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
       ctx.restore();
     }
     ctx.restore();
