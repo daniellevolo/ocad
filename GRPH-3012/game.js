@@ -57,10 +57,10 @@ const whiteSprites = new WeakMap();
 function whiteSprite(image) {
   if (!whiteSprites.has(image)) {
     const mask = document.createElement('canvas');
-    mask.width = image.naturalWidth;
-    mask.height = image.naturalHeight;
+    mask.width = Math.ceil(image.naturalWidth * 2);
+    mask.height = Math.ceil(image.naturalHeight * 2);
     const maskContext = mask.getContext('2d');
-    maskContext.drawImage(image, 0, 0);
+    maskContext.drawImage(image, 0, 0, mask.width, mask.height);
     maskContext.globalCompositeOperation = 'source-in';
     maskContext.fillStyle = '#fff';
     maskContext.fillRect(0, 0, mask.width, mask.height);
