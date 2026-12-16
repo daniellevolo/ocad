@@ -56,7 +56,7 @@ async function showMemeCard({ onPlayAgain = () => {}, onShow = () => {}, contain
       else if (!event.shiftKey && document.activeElement === buttons.at(-1)) { event.preventDefault(); buttons[0].focus(); }
     }
   };
-  backdrop.querySelector('.game-over-close').addEventListener('click', close);
+  backdrop.querySelector('.game-over-close').addEventListener('click', () => { close(); onPlayAgain(); });
   backdrop.querySelector('.game-over-play').addEventListener('click', () => { close(); onPlayAgain(); });
   document.addEventListener('keydown', onKeydown);
   container.append(backdrop);
@@ -166,7 +166,14 @@ export function setupWelcomeCards({ container = document.body, onPlay = () => {}
   const showWelcome = () => {
     if (welcomeOpen) return;
     welcomeOpen = true;
-    closeWelcome = showIntroCard({ title: 'Obsolete.exe', body: '<h2>READY TO PLAY?</h2><p>Avoid obstacles. Don’t crash.</p><p>&lt;&lt;Spacebar to jump&gt;&gt;</p>', action: 'PLAY', onDismiss: () => { welcomeOpen = false; onPlay(); } });
+    closeWelcome = showIntroCard({ title: 'Obsolete.exe', body: '<h2>READY TO PLAY?</h2><p>Avoid obstacles. Don’t crash.</p><p>&lt;&lt;Spacebar to jump&gt;&gt;</p>', action: 'PLAY', onDismiss: () => { welcomeOpen = false; onPlay(); showReminder(); } });
+  };
+  const showReminder = () => {
+    if (reminderShown) return;
+    reminderShown = true;
+    reminderOpen = true;
+    onReminder();
+    closeReminder = showIntroCard({ title: 'Remember:', body: '<p>Run for as long as possible<br>without becoming obsolete.</p>', action: 'CONTINUE', onDismiss: () => { reminderOpen = false; onContinue(); } });
   };
   showWelcome();
   const onSpace = event => {
@@ -177,11 +184,7 @@ export function setupWelcomeCards({ container = document.body, onPlay = () => {}
     event.preventDefault();
     event.stopImmediatePropagation();
     if (welcomeOpen) closeWelcome();
-    if (reminderShown) return;
-    reminderShown = true;
-    reminderOpen = true;
-    onReminder();
-    closeReminder = showIntroCard({ title: 'Remember:', body: '<p>Run for as long as possible<br>without becoming obsolete.</p>', action: 'CONTINUE', onDismiss: () => { reminderOpen = false; onContinue(); } });
+    else showReminder();
   };
   document.addEventListener('keydown', onSpace, true);
   return { showWelcome, destroy: () => document.removeEventListener('keydown', onSpace, true) };

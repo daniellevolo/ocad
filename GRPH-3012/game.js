@@ -1,4 +1,4 @@
-import { showGameOverCard, setupWelcomeCards } from './cards.js?v=sounds-1';
+import { showGameOverCard, setupWelcomeCards } from './cards.js?v=welcome-play-2';
 
 const screen = document.querySelector('#game-screen');
 const canvas = document.querySelector('#game');
