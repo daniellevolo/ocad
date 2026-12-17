@@ -1,4 +1,6 @@
+// Resolve card assets relative to this module, regardless of the page URL.
 const assetBase = new URL('.', import.meta.url);
+// Holds the current card's cleanup function so a new sequence can replace it.
 let activeCard;
 
 /** Show a randomly selected meme and its matching line from messages.txt.
@@ -6,6 +8,7 @@ let activeCard;
  * Returns a function that closes the card.
  */
 async function showMemeCard({ onPlayAgain = () => {}, onShow = () => {}, container = document.body } = {}, errorsBackdrop = null) {
+  // Each nonempty message line corresponds to the image with the same number.
   const response = await fetch(new URL('messages.txt', assetBase));
   if (!response.ok) throw new Error(`Could not load game over messages (${response.status})`);
   const messages = (await response.text()).split(/\r?\n/).filter(line => line.trim());
@@ -25,6 +28,7 @@ async function showMemeCard({ onPlayAgain = () => {}, onShow = () => {}, contain
   backdrop.querySelector('.game-over-message').textContent = messages[index].trim();
   backdrop.querySelector('.game-over-image').src = new URL(`images/memes/${imageName}`, assetBase).href;
   const message = backdrop.querySelector('.game-over-message');
+  // Measure the message at its normal size and shrink long lines to fit.
   const fitMessage = () => {
     message.style.fontSize = '';
     const style = getComputedStyle(message);
@@ -37,6 +41,7 @@ async function showMemeCard({ onPlayAgain = () => {}, onShow = () => {}, contain
       message.style.fontSize = `${size * availableWidth / textWidth}px`;
     }
   };
+  // Refit after resizing and remove observers and overlays when the card closes.
   const resizeObserver = new ResizeObserver(fitMessage);
   const close = () => {
     resizeObserver.disconnect();
@@ -46,6 +51,7 @@ async function showMemeCard({ onPlayAgain = () => {}, onShow = () => {}, contain
     if (activeCard === close) activeCard = undefined;
     previousFocus?.focus();
   };
+  // Space restarts; Escape dismisses; Tab stays within the dialog.
   const onKeydown = event => {
     if (event.code === 'Space' && !event.repeat) { event.preventDefault(); close(); onPlayAgain(); return; }
     if (event.key === 'Escape') close();
@@ -62,6 +68,7 @@ async function showMemeCard({ onPlayAgain = () => {}, onShow = () => {}, contain
   container.append(backdrop);
   onShow();
   resizeObserver.observe(message);
+  // Font metrics can change after web fonts finish loading.
   document.fonts.ready.then(() => { if (backdrop.isConnected) fitMessage(); });
   fitMessage();
   activeCard = close;
@@ -72,6 +79,7 @@ async function showMemeCard({ onPlayAgain = () => {}, onShow = () => {}, contain
 /** Show four crash windows in random order and positions, then the meme card. */
 export async function showGameOverCard(options = {}) {
   activeCard?.();
+  // Fisher–Yates shuffle gives every popup ordering an equal chance.
   const variants = ['large', 'upside-down', 'wide', 'small'];
   for (let i = variants.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -81,6 +89,7 @@ export async function showGameOverCard(options = {}) {
   if (errorsBackdrop) return showMemeCard(options, errorsBackdrop);
 }
 
+// Show the errors in sequence, leaving them behind the final meme card.
 function showCrashCards(variants, container) {
   return new Promise(resolve => {
     const previousFocus = document.activeElement;
@@ -93,6 +102,7 @@ function showCrashCards(variants, container) {
     let remaining = variants.length;
     let appeared = 0;
     let closed = false;
+    // Cancellation clears pending timers; completion keeps the backdrop visible.
     const finish = completed => {
       if (closed) return;
       closed = true;
@@ -122,6 +132,7 @@ function showCrashCards(variants, container) {
     document.addEventListener('keydown', onKeydown);
     container.append(backdrop);
     activeCard = cancel;
+    // Stagger the popups and choose positions within the available screen.
     variants.forEach((variant, index) => {
       timers.push(setTimeout(() => {
         const card = document.createElement('section');
@@ -146,8 +157,10 @@ export function setupWelcomeCards({ container = document.body, onPlay = () => {}
   let closeWelcome;
   let reminderOpen = false;
   let closeReminder;
+  // This state is intentionally in memory: it resets on page refresh.
   let reminderShown = false;
 
+  // Both introductory dialogs share the same frame and dismissal behavior.
   function showIntroCard({ title, body, action, onDismiss }) {
     const backdrop = document.createElement('div');
     backdrop.className = 'game-over-backdrop intro-backdrop';
@@ -168,6 +181,7 @@ export function setupWelcomeCards({ container = document.body, onPlay = () => {}
     welcomeOpen = true;
     closeWelcome = showIntroCard({ title: 'Obsolete.exe', body: '<h2>READY TO PLAY?</h2><p>Avoid obstacles. Don’t crash.</p><p>&lt;&lt;Spacebar to jump&gt;&gt;</p>', action: 'PLAY', onDismiss: () => { welcomeOpen = false; onPlay(); showReminder(); } });
   };
+  // Pause the game while the one-time instruction card is visible.
   const showReminder = () => {
     if (reminderShown) return;
     reminderShown = true;
@@ -176,6 +190,7 @@ export function setupWelcomeCards({ container = document.body, onPlay = () => {}
     closeReminder = showIntroCard({ title: 'Remember:', body: '<p>Run for as long as possible<br>without becoming obsolete.</p>', action: 'CONTINUE', onDismiss: () => { reminderOpen = false; onContinue(); } });
   };
   showWelcome();
+  // Capture Space before the game's jump handler when a dialog needs it.
   const onSpace = event => {
     if (event.code !== 'Space' || event.repeat || activeCard) return;
     if (reminderOpen) { event.preventDefault(); event.stopImmediatePropagation(); closeReminder(); return; }
@@ -187,5 +202,6 @@ export function setupWelcomeCards({ container = document.body, onPlay = () => {}
     else showReminder();
   };
   document.addEventListener('keydown', onSpace, true);
+  // Call destroy when removing the game to detach the document listener.
   return { showWelcome, destroy: () => document.removeEventListener('keydown', onSpace, true) };
 }

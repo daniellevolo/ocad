@@ -1,18 +1,22 @@
 import { showGameOverCard, setupWelcomeCards } from './cards.js?v=welcome-play-2';
 
+// The canvas uses a fixed logical coordinate system and scales with the frame.
 const screen = document.querySelector('#game-screen');
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
+// Preload effects so short actions can replay their sound immediately.
 const sounds = Object.fromEntries(['start', 'start_running', 'jumping', 'dead', 'game_over'].map(name => {
   const audio = new Audio(new URL(`sounds/${name}.wav`, import.meta.url));
   audio.preload = 'auto';
   return [name, audio];
 }));
+// Audio can be blocked by the browser; gameplay continues if playback fails.
 function playSound(name) {
   const audio = sounds[name];
   audio.currentTime = 0;
   audio.play().catch(() => {});
 }
+// Character images are swapped between idle, running, and collision states.
 const sprites = {};
 for (const name of ['idle', 'run_1', 'run_2', 'dead']) {
   const image = new Image();
@@ -20,6 +24,7 @@ for (const name of ['idle', 'run_1', 'run_2', 'dead']) {
   image.onload = () => { if (!running) draw(); };
   sprites[name] = image;
 }
+// Obstacles retain their artwork proportions; falling types enter from above.
 const obstacleTypes = [
   { name: 'mouse', width: 32, height: 48, falling: true },
   { name: 'monitor', width: 49, height: 49 },
@@ -30,6 +35,7 @@ const obstacleTypes = [
   image.src = `images/obstacles/${type.name}.svg`;
   return { ...type, image };
 });
+// Positions, sizes, velocity, and speed are expressed in canvas units.
 const ground = 405;
 const player = { x: 160, y: ground - 52, velocity: 0, width: 48, height: 52 };
 let obstacles = [];
@@ -37,12 +43,15 @@ let running = false;
 let paused = false;
 let dead = false;
 let score = 0;
+// The high score lives in memory, so it survives restarts but not page reloads.
 let highScore = 0;
 let elapsed = 0;
 let spawnIn = 1.5;
 let lastTime = 0;
 let frameId;
 
+// Testing cycle: 15 seconds to night, then 15 seconds back to day.
+// Each change includes a three-second color transition.
 function nightAmount() {
   const cycle = elapsed % 30;
   if (cycle < 12) return 0;
@@ -50,9 +59,12 @@ function nightAmount() {
   if (cycle < 27) return 1;
   return (30 - cycle) / 3;
 }
+// Interpolate RGB colors for the background, ground, and score.
 function blend(from, to, amount) {
   return `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * amount)).join(',')})`;
 }
+// Cache white silhouettes for the night transition. Compositing instead of
+// canvas filters keeps the sprites compatible with Safari.
 const whiteSprites = new WeakMap();
 function whiteSprite(image) {
   if (!whiteSprites.has(image)) {
@@ -68,6 +80,7 @@ function whiteSprite(image) {
   }
   return whiteSprites.get(image);
 }
+// Render the current state without advancing the simulation.
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const night = nightAmount();
@@ -80,6 +93,7 @@ function draw() {
   const currentScore = String(Math.floor(score)).padStart(4, '0');
   const highScoreLabel = highScore ? `HI ${String(highScore).padStart(4, '0')} ` : '';
   ctx.fillText(highScoreLabel + currentScore, 925, 72);
+  // Alternate running frames only while the player is on the ground.
   const sprite = sprites[dead ? 'dead' : running && player.y >= ground - player.height ? (Math.floor(elapsed * 8) % 2 ? 'run_1' : 'run_2') : 'idle'];
   if (sprite?.complete && sprite.naturalWidth) {
     ctx.drawImage(sprite, player.x, player.y, player.width, player.height);
@@ -90,6 +104,7 @@ function draw() {
       ctx.restore();
     }
   }
+  // Rotate around the center before drawing the image and its night overlay.
   for (const obstacle of obstacles) {
     if (!obstacle.image.complete || !obstacle.image.naturalWidth) continue;
     ctx.save();
@@ -106,8 +121,10 @@ function draw() {
     ctx.restore();
   }
 }
+// Advance movement, spawning, scoring, and collisions once per animation frame.
 function tick(time) {
   if (!running || paused) return;
+  // Limit large time steps after tab changes to avoid sudden jumps in movement.
   const dt = Math.min((time - (lastTime || time)) / 1000, 0.04);
   lastTime = time;
   elapsed += dt;
@@ -115,8 +132,10 @@ function tick(time) {
   player.velocity += 1550 * dt;
   player.y = Math.min(ground - player.height, player.y + player.velocity * dt);
   if (player.y === ground - player.height) player.velocity = 0;
+  // Increase the scrolling speed over time, with a cap.
   const speed = Math.min(350 + elapsed * 3, 600);
   spawnIn -= dt;
+  // Falling obstacles enter closer to the player so they reach the ground in time.
   if (spawnIn <= 0) {
     const type = obstacleTypes[Math.floor(Math.random() * obstacleTypes.length)];
     obstacles.push({
@@ -135,6 +154,7 @@ function tick(time) {
     }
   }
   obstacles = obstacles.filter(obstacle => obstacle.x + obstacle.width > -20);
+  // Use slightly inset player bounds to make collisions less abrupt.
   const hit = obstacles.some(o => player.x + player.width - 8 > o.x && player.x + 8 < o.x + o.width && player.y + player.height - 4 > o.y && player.y + 4 < o.y + o.height);
   if (hit) {
     running = false;
@@ -148,6 +168,7 @@ function tick(time) {
   draw();
   frameId = requestAnimationFrame(tick);
 }
+// Reset one run while retaining the page's high score and reminder state.
 function start() {
   cancelAnimationFrame(frameId);
   obstacles = [];
@@ -163,18 +184,21 @@ function start() {
   playSound('start_running');
   frameId = requestAnimationFrame(tick);
 }
+// A jump is only available while the character is standing on the ground.
 function jump() {
   if (running && !paused && player.y >= ground - player.height) {
     player.velocity = -630;
     playSound('jumping');
   }
 }
+// The reminder pauses the loop; resetting lastTime prevents a jump on resume.
 const welcome = setupWelcomeCards({
   container: screen,
   onPlay: () => { playSound('start'); start(); },
   onReminder: () => { paused = true; },
   onContinue: () => { paused = false; lastTime = 0; frameId = requestAnimationFrame(tick); },
 });
+// Space and touch/click share the same jump action.
 document.addEventListener('keydown', event => {
   if (event.code === 'Space' && running && !event.repeat) { event.preventDefault(); jump(); }
 });

@@ -4,12 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Obsolete.exe</title>
+  <!-- Versioned stylesheet helps browsers pick up layout changes. -->
   <link rel="stylesheet" href="cards.css?v=background-6">
 </head>
 <body>
+  <!-- The screen clips the responsive canvas and in-game dialogs to the frame. -->
   <main class="preview">
     <div class="game-frame"><div class="game-screen" id="game-screen"><canvas id="game" width="1000" height="576" aria-label="Runner game. Press space to jump."></canvas></div></div>
   </main>
+  <!-- The game module loads the artwork, sounds, and card behavior. -->
   <script type="module" src="game.js?v=welcome-play-2"></script>
 </body>
 </html>
