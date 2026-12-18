@@ -80,6 +80,26 @@ function whiteSprite(image) {
   }
   return whiteSprites.get(image);
 }
+// Adjacent SVG rectangles can leave translucent seams when Safari rasterizes
+// the rotating CD. Make nontransparent pixels solid before rotating the image.
+let solidCd;
+function solidCdSprite(image) {
+  if (!solidCd) {
+    const raster = document.createElement('canvas');
+    raster.width = Math.ceil(image.naturalWidth * 4);
+    raster.height = Math.ceil(image.naturalHeight * 4);
+    const context = raster.getContext('2d');
+    context.drawImage(image, 0, 0, raster.width, raster.height);
+    const pixels = context.getImageData(0, 0, raster.width, raster.height);
+    for (let i = 3; i < pixels.data.length; i += 4) {
+      if (pixels.data[i] > 16) pixels.data[i] = 255;
+      else pixels.data[i] = 0;
+    }
+    context.putImageData(pixels, 0, 0);
+    solidCd = raster;
+  }
+  return solidCd;
+}
 // Render the current state without advancing the simulation.
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -113,7 +133,8 @@ function draw() {
     ctx.translate(obstacle.x + obstacle.width / 2, obstacle.y + obstacle.height / 2);
     if (obstacle.name === 'cd') ctx.rotate(obstacle.rotation);
     if (obstacle.name === 'mouse') ctx.rotate(Math.PI / 4);
-    ctx.drawImage(obstacle.image, -obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
+    const image = obstacle.name === 'cd' ? solidCdSprite(obstacle.image) : obstacle.image;
+    ctx.drawImage(image, -obstacle.width / 2, -obstacle.height / 2, obstacle.width, obstacle.height);
     if (night > 0) {
       ctx.save();
       ctx.globalAlpha = night;
