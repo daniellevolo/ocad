@@ -83,6 +83,8 @@ function whiteSprite(image) {
 // Render the current state without advancing the simulation.
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  // Keep pixel-art edges crisp when sprites rotate or the canvas scales.
+  ctx.imageSmoothingEnabled = false;
   const night = nightAmount();
   ctx.fillStyle = blend([233, 233, 233], [44, 96, 108], night);
   ctx.fillRect(0, 0, canvas.width, canvas.height);
